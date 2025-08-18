@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Webcam Snapshot App</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+        .container {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+        .video-container {
+            position: relative;
+            width: 640px;
+            height: 480px;
+        }
+        #video {
+            background-color: #ddd;
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+        #canvas {
+            display: none;
+        }
+        .image-row {
+            display: flex;
+            gap: 20px;
+        }
+        .image-box {
+            border: 1px solid #ccc;
+            padding: 10px;
+            text-align: center;
+        }
+        .image-box img {
+            max-width: 300px;
+            max-height: 225px;
+        }
+        #status {
+            padding: 10px;
+            background-color: #f0f0f0;
+            border-radius: 5px;
+        }
+        button {
+            padding: 10px 15px;
+            background-color: #4CAF50;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+        }
+        button:hover {
+            background-color: #45a049;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Webcam Snapshot App</h1>
+
+        <div class="video-container">
+            <video id="video" autoplay playsinline></video>
+            <canvas id="canvas"></canvas>
+        </div>
+
+        <div>
+            <button id="startBtn">Start Capture</button>
+            <button id="stopBtn" disabled>Stop Capture</button>
+        </div>
+
+        <div id="status">Status: Ready</div>
+
+        <div class="image-row">
+            <div class="image-box">
+                <h3>Last Captured</h3>
+                <img id="lastCapture" src="" alt="Last captured image">
+            </div>
+            <div class="image-box">
+                <h3>Processed Result</h3>
+                <img id="processedImage" src="" alt="Processed image">
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const video = document.getElementById('video');
+        const canvas = document.getElementById('canvas');
+        const startBtn = document.getElementById('startBtn');
+        const stopBtn = document.getElementById('stopBtn');
+        const lastCapture = document.getElementById('lastCapture');
+        const processedImage = document.getElementById('processedImage');
+        const statusDiv = document.getElementById('status');
+
+        let captureInterval;
+        let stream = null;
+
+        // Request webcam access
+        async function initWebcam() {
+            try {
+                stream = await navigator.mediaDevices.getUserMedia({ video: true });
+                video.srcObject = stream;
+                statusDiv.textContent = "Status: Webcam active";
+                return true;
+            } catch (err) {
+                statusDiv.textContent = `Status: Error accessing webcam - ${err.name}`;
+                console.error("Error accessing webcam:", err);
+                return false;
+            }
+        }
+
+        // Capture a snapshot from the webcam
+        function captureSnapshot() {
+            if (!stream) return;
+
+            const context = canvas.getContext('2d');
+            canvas.width = video.videoWidth;
+            canvas.height = video.videoHeight;
+            context.drawImage(video, 0, 0, canvas.width, canvas.height);
+
+            // Display the captured image
+            const dataUrl = canvas.toDataURL('image/jpeg');
+            lastCapture.src = dataUrl;
+
+            // Send to server for processing
+            sendToServer(dataUrl);
+        }
+
+        // Send image to server
+        function sendToServer(dataUrl) {
+            const blob = dataURLtoBlob(dataUrl);
+            const formData = new FormData();
+            formData.append('image', blob, 'snapshot.jpg');
+
+            fetch('/process', {
+                method: 'POST',
+                body: formData
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.status === 'success') {
+                    processedImage.src = data.processed_image;
+                    statusDiv.textContent = "Status: Image processed successfully";
+                } else {
+                    statusDiv.textContent = `Status: Processing error - ${data.message}`;
+                }
+            })
+            .catch(error => {
+                statusDiv.textContent = `Status: Network error - ${error}`;
+            });
+        }
+
+        // Helper function to convert DataURL to Blob
+        function dataURLtoBlob(dataUrl) {
+            const arr = dataUrl.split(',');
+            const mime = arr[0].match(/:(.*?);/)[1];
+            const bstr = atob(arr[1]);
+            let n = bstr.length;
+            const u8arr = new Uint8Array(n);
+            while (n--) {
+                u8arr[n] = bstr.charCodeAt(n);
+            }
+            return new Blob([u8arr], { type: mime });
+        }
+
+        // Start capturing snapshots
+        startBtn.addEventListener('click', async () => {
+            const webcamReady = await initWebcam();
+            if (webcamReady) {
+                startBtn.disabled = true;
+                stopBtn.disabled = false;
+                captureInterval = setInterval(captureSnapshot, 2000); // Every 2 seconds
+                statusDiv.textContent = "Status: Capturing snapshots every 2 seconds";
+            }
+        });
+
+        // Stop capturing
+        stopBtn.addEventListener('click', () => {
+            clearInterval(captureInterval);
+            if (stream) {
+                stream.getTracks().forEach(track => track.stop());
+                stream = null;
+            }
+            startBtn.disabled = false;
+            stopBtn.disabled = true;
+            statusDiv.textContent = "Status: Capture stopped";
+        });
+    </script>
+</body>
+</html>

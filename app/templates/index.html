@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Webcam Snapshot App</title>
+    <title>Tradutor Libras</title>
     <style>
         body {
             font-family: Arial, sans-serif;
@@ -18,8 +18,8 @@
         }
         .video-container {
             position: relative;
-            width: 640px;
-            height: 480px;
+            width: 320px;
+            height: 240px;
         }
         #video {
             background-color: #ddd;
@@ -40,8 +40,8 @@
             text-align: center;
         }
         .image-box img {
-            max-width: 300px;
-            max-height: 225px;
+            max-width: 500px;
+            max-height: 500px;
         }
         #status {
             padding: 10px;
@@ -63,7 +63,7 @@
 </head>
 <body>
     <div class="container">
-        <h1>Webcam Snapshot App</h1>
+        <h1>Tradutor Libras</h1>
 
         <div class="video-container">
             <video id="video" autoplay playsinline></video>
@@ -71,8 +71,8 @@
         </div>
 
         <div>
-            <button id="startBtn">Start Capture</button>
-            <button id="stopBtn" disabled>Stop Capture</button>
+            <button id="startBtn">Iniciar Captura</button>
+            <button id="stopBtn" disabled>Pausar Captura</button>
         </div>
 
         <div id="status">Status: Ready</div>
@@ -146,7 +146,7 @@
             .then(data => {
                 if (data.status === 'success') {
                     processedImage.src = data.processed_image;
-                    statusDiv.textContent = "Status: Image processed successfully";
+                    statusDiv.textContent = `Sinal: ${data.result}`;
                 } else {
                     statusDiv.textContent = `Status: Processing error - ${data.message}`;
                 }
@@ -175,8 +175,8 @@
             if (webcamReady) {
                 startBtn.disabled = true;
                 stopBtn.disabled = false;
-                captureInterval = setInterval(captureSnapshot, 2000); // Every 2 seconds
-                statusDiv.textContent = "Status: Capturing snapshots every 2 seconds";
+                captureInterval = setInterval(captureSnapshot, 200);
+                statusDiv.textContent = "Status: Capturing snapshots every 1 second";
             }
         });
 

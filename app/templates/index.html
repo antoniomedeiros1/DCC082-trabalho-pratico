@@ -61,6 +61,7 @@
         }
     </style>
 </head>
+<script src="https://cdn.socket.io/4.7.5/socket.io.min.js"></script>
 <body>
     <div class="container">
         <h1>Tradutor Libras</h1>
@@ -98,10 +99,11 @@
         const processedImage = document.getElementById('processedImage');
         const statusDiv = document.getElementById('status');
 
-        let captureInterval;
+        const socket = io();
+        let animationFrameId;
         let stream = null;
 
-        // Request webcam access
+        // 1. Request webcam access
         async function initWebcam() {
             try {
                 stream = await navigator.mediaDevices.getUserMedia({ video: true });
@@ -115,74 +117,44 @@
             }
         }
 
-        // Capture a snapshot from the webcam
-        function captureSnapshot() {
-            if (!stream) return;
+        // 2. Capture a frame and send it over WebSocket
+        function captureAndSendFrame() {
+            if (!stream || video.paused || video.ended) {
+                return; // Stop the loop if stream is not active
+            }
 
             const context = canvas.getContext('2d');
             canvas.width = video.videoWidth;
             canvas.height = video.videoHeight;
             context.drawImage(video, 0, 0, canvas.width, canvas.height);
 
-            // Display the captured image
-            const dataUrl = canvas.toDataURL('image/jpeg');
+            // Display the captured image locally
+            const dataUrl = canvas.toDataURL('image/jpeg', 0.7); // Use compression
             lastCapture.src = dataUrl;
 
-            // Send to server for processing
-            sendToServer(dataUrl);
+            // Send to server via WebSocket
+            socket.emit('video_frame', { image: dataUrl });
+
+            // Continue the loop
+            animationFrameId = requestAnimationFrame(captureAndSendFrame);
         }
 
-        // Send image to server
-        function sendToServer(dataUrl) {
-            const blob = dataURLtoBlob(dataUrl);
-            const formData = new FormData();
-            formData.append('image', blob, 'snapshot.jpg');
-
-            fetch('/process', {
-                method: 'POST',
-                body: formData
-            })
-            .then(response => response.json())
-            .then(data => {
-                if (data.status === 'success') {
-                    processedImage.src = data.processed_image;
-                    statusDiv.textContent = `Sinal: ${data.result}`;
-                } else {
-                    statusDiv.textContent = `Status: Processing error - ${data.message}`;
-                }
-            })
-            .catch(error => {
-                statusDiv.textContent = `Status: Network error - ${error}`;
-            });
-        }
-
-        // Helper function to convert DataURL to Blob
-        function dataURLtoBlob(dataUrl) {
-            const arr = dataUrl.split(',');
-            const mime = arr[0].match(/:(.*?);/)[1];
-            const bstr = atob(arr[1]);
-            let n = bstr.length;
-            const u8arr = new Uint8Array(n);
-            while (n--) {
-                u8arr[n] = bstr.charCodeAt(n);
-            }
-            return new Blob([u8arr], { type: mime });
-        }
-
-        // Start capturing snapshots
+        // Event listener for START button
         startBtn.addEventListener('click', async () => {
             const webcamReady = await initWebcam();
             if (webcamReady) {
                 startBtn.disabled = true;
                 stopBtn.disabled = false;
-                captureInterval = setInterval(captureSnapshot, 200);
-                statusDiv.textContent = "Status: Capturing snapshots every 1 second";
+                socket.connect(); // Explicitly connect the socket
+                animationFrameId = requestAnimationFrame(captureAndSendFrame); // Start the streaming loop
+                statusDiv.textContent = "Status: Streaming video to server...";
             }
         });
 
-        // Stop capturing
+        // Event listener for STOP button
         stopBtn.addEventListener('click', () => {
-            clearInterval(captureInterval);
+            cancelAnimationFrame(animationFrameId); // Stop the streaming loop
+            socket.disconnect(); // Disconnect the socket
             if (stream) {
                 stream.getTracks().forEach(track => track.stop());
                 stream = null;
@@ -190,6 +162,16 @@
             startBtn.disabled = false;
             stopBtn.disabled = true;
             statusDiv.textContent = "Status: Capture stopped";
+        });
+
+        // 3. Listen for processed results from the server
+        socket.on('processed_frame', (data) => {
+            if (data.status === 'success') {
+                processedImage.src = data.processed_image;
+                statusDiv.textContent = `Sinal: ${data.result}`;
+            } else {
+                statusDiv.textContent = `Status: Processing error - ${data.message}`;
+            }
         });
     </script>
 </body>

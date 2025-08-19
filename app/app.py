@@ -1,4 +1,5 @@
 from flask import Flask, render_template, request, jsonify
+from flask_socketio import SocketIO, emit
 import cv2
 import numpy as np
 import base64
@@ -7,6 +8,7 @@ from processing.preprocess import preprocess_image, draw_label
 from processing.model import tflite_predict
 
 app = Flask(__name__)
+socketio = SocketIO(app)
 
 def process_image(image_data):
     """Process image in memory without saving to disk"""
@@ -15,18 +17,8 @@ def process_image(image_data):
         nparr = np.frombuffer(image_data, np.uint8)
         image = cv2.imdecode(nparr, cv2.IMREAD_COLOR)
 
-        # # Example processing: convert to grayscale and detect edges
-        # gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
-        # edges = cv2.Canny(gray, 100, 200)
-
-        # # Convert processed image back to base64
-        # _, buffer = cv2.imencode('.jpg', edges)
-        # processed_image_base64 = base64.b64encode(buffer).decode('utf-8')
-
         preprocessed_image, preprocessed_image_landmarks = preprocess_image(image)
         prediction = tflite_predict(preprocessed_image)
-
-        # final_image = draw_label(preprocessed_image_landmarks, prediction)
 
         _, buffer = cv2.imencode('.jpg', preprocessed_image_landmarks)
         processed_image_base64 = base64.b64encode(buffer).decode('utf-8')
@@ -43,16 +35,19 @@ def process_image(image_data):
 def index():
     return render_template('index.html')
 
-@app.route('/process', methods=['POST'])
-def process():
-    if 'image' not in request.files:
-        return jsonify({"status": "error", "message": "No image provided"})
+@socketio.on('connect')
+def handle_connect():
+    print('Client connected')
 
-    image_file = request.files['image']
-    image_data = image_file.read()
-
+@socketio.on('video_frame')
+def handle_video_frame(data):
+    # The incoming data is a base64 string, so we need to decode it
+    image_b64 = data['image'].split(',')[1]
+    image_data = base64.b64decode(image_b64)
+    
     result = process_image(image_data)
-    return jsonify(result)
+    emit('processed_frame', result)
+
 
 if __name__ == '__main__':
-    app.run(debug=True)
+    socketio.run(app, debug=True)

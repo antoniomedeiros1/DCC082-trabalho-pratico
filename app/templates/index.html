@@ -93,7 +93,7 @@
         const socket = io();
         let stream = null;
         let streaming = false;
-        let frameInterval = 50; // ms between frames (20fps)
+        let frameInterval = 100; // ms between frames (20fps)
         let canvasContext = processedCanvas.getContext('2d');
 
         // Initialize webcam

@@ -67,7 +67,7 @@
         <h1>Tradutor Libras</h1>
 
         <div class="video-container">
-            <video id="video" autoplay playsinline></video>
+            <video id="video" autoplay playsinline muted></video>
             <canvas id="canvas"></canvas>
         </div>
 
@@ -106,8 +106,9 @@
         // 1. Request webcam access
         async function initWebcam() {
             try {
-                stream = await navigator.mediaDevices.getUserMedia({ video: true });
+                stream = await navigator.mediaDevices.getUserMedia({ video: { width: 640, height: 480 } });
                 video.srcObject = stream;
+                await video.play(); // Wait for the video to start playing
                 statusDiv.textContent = "Status: Webcam active";
                 return true;
             } catch (err) {

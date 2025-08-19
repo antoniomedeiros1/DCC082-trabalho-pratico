@@ -29,6 +29,7 @@ def process_image(image_data):
             "processed_image": f"data:image/jpeg;base64,{processed_image_base64}"
         }
     except Exception as e:
+        print(f"Error processing image: {e}")
         return {"status": "error", "message": str(e)}
 
 @app.route('/')

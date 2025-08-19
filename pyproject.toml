@@ -5,7 +5,9 @@ description = "Add your description here"
 readme = "README.md"
 requires-python = ">=3.10"
 dependencies = [
+    "eventlet>=0.40.2",
     "flask>=3.1.1",
+    "flask-socketio>=5.5.1",
     "mediapipe>=0.10.14",
     "numpy==1.26.1",
     "opencv-python>=4.8.1.78",

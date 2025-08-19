@@ -99,9 +99,9 @@
         const processedImage = document.getElementById('processedImage');
         const statusDiv = document.getElementById('status');
 
-        const socket = io();
-        let animationFrameId;
+        const socket = io({ autoConnect: false });
         let stream = null;
+        let mediaRecorder = null;
 
         // 1. Request webcam access
         async function initWebcam() {
@@ -118,43 +118,35 @@
             }
         }
 
-        // 2. Capture a frame and send it over WebSocket
-        function captureAndSendFrame() {
-            if (!stream || video.paused || video.ended) {
-                return; // Stop the loop if stream is not active
-            }
-
-            const context = canvas.getContext('2d');
-            canvas.width = video.videoWidth;
-            canvas.height = video.videoHeight;
-            context.drawImage(video, 0, 0, canvas.width, canvas.height);
-
-            // Display the captured image locally
-            const dataUrl = canvas.toDataURL('image/jpeg', 0.7); // Use compression
-            lastCapture.src = dataUrl;
-
-            // Send to server via WebSocket
-            socket.emit('video_frame', { image: dataUrl });
-
-            // Continue the loop
-            animationFrameId = requestAnimationFrame(captureAndSendFrame);
-        }
-
         // Event listener for START button
         startBtn.addEventListener('click', async () => {
             const webcamReady = await initWebcam();
             if (webcamReady) {
                 startBtn.disabled = true;
                 stopBtn.disabled = false;
-                socket.connect(); // Explicitly connect the socket
-                animationFrameId = requestAnimationFrame(captureAndSendFrame); // Start the streaming loop
+                socket.connect();
+
+                // 2. Use MediaRecorder to create a video stream
+                mediaRecorder = new MediaRecorder(stream, { mimeType: 'video/webm; codecs=vp8' });
+
+                // 3. When data is available, send it over the socket
+                mediaRecorder.ondataavailable = (event) => {
+                    if (event.data.size > 0 && socket.connected) {
+                        socket.emit('video_chunk', event.data);
+                    }
+                };
+
+                // Start recording, generating a chunk every 250ms
+                mediaRecorder.start(250);
                 statusDiv.textContent = "Status: Streaming video to server...";
             }
         });
 
         // Event listener for STOP button
         stopBtn.addEventListener('click', () => {
-            cancelAnimationFrame(animationFrameId); // Stop the streaming loop
+            if (mediaRecorder && mediaRecorder.state === 'recording') {
+                mediaRecorder.stop();
+            }
             socket.disconnect(); // Disconnect the socket
             if (stream) {
                 stream.getTracks().forEach(track => track.stop());
@@ -165,7 +157,7 @@
             statusDiv.textContent = "Status: Capture stopped";
         });
 
-        // 3. Listen for processed results from the server
+        // 4. Listen for processed results from the server
         socket.on('processed_frame', (data) => {
             if (data.status === 'success') {
                 processedImage.src = data.processed_image;

@@ -1,8 +1,10 @@
-# Tradutor de Libras
+# Libras Translator
 
-Este projeto é um tradutor de Libras que utiliza visão computacional para reconhecer sinais e traduzi-los para texto em português.
+Simple app built with Flask for realtime recognition of LIBRAS hand signs, using WebSocket and RMTP protocols for video streaming, using a `.tflite` model.
 
-## Estrutura do Projeto
+> The image classification model was previously trained with an original dataset consisting of 40 hand signs (mostly words related to health context such as fever, flu and other diseases and symptoms, since the original idea was for it to be an assistant in hospitals).
+
+## Project Structure
 
 ```
 .
@@ -26,52 +28,39 @@ Este projeto é um tradutor de Libras que utiliza visão computacional para reco
 │       └── index.html
 ```
 
-## Pré-requisitos
+## Requirements
 
-- [UV](https://docs.astral.sh/uv/getting-started/installation/) (gerenciador de dependências Python)
+- [UV](https://docs.astral.sh/uv/getting-started/installation/)
 - Python 3.10+
 
-## Instalação
+## Installation
 
-1. Clone o repositório:
+1. Clone the repo:
     ```sh
     git clone <url-do-repositorio>
     cd DCC082-trabalho-pratico
     ```
 
-2. Instale as dependências:
+2. Install deps:
     ```sh
     uv sync
     ```
 
-## Execução
+## Run
 
-1. Ative o ambiente virtual:
+1. Activate virtual environment:
     ```sh
     source .venv/bin/activate
     ```
 
-2. Execute o servidor Flask, na pasta `app`:
+2. Run Flask server from `app` folder:
     ```sh
     cd app
     flask run
     ```
 
-3. Acesse o sistema em [http://localhost:5000](http://localhost:5000)
+3. Access at [http://localhost:5000](http://localhost:5000)
 
-## Funcionamento
+## License
 
-- O sistema utiliza a webcam para capturar sinais de Libras.
-- Os sinais são processados por modelos de machine learning presentes em `app/model/`.
-- O resultado é exibido na interface web, mostrando o vídeo original e o texto traduzido.
-
-## Arquivos Importantes
-
-- `app.py`: Inicializa o servidor Flask.
-- `processing/model.py`: Lógica de processamento dos sinais.
-- `processing/labels.txt`: Lista de sinais reconhecidos.
-- `templates/index.html`: Interface web.
-
-## Licença
-
-Este projeto é apenas para fins acadêmicos.
+This project is for academic purposes only.
